@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#1e40af">
+  <title>تمديد الوقوف - مواقف ذكية</title>
+  <link rel="icon" href="/icons/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    :root {
+      --blue-50: #eff4ff; --blue-100: #dbe6ff; --blue-700: #1d4ed8; --blue-800: #1e40af;
+      --text: #0f1f4b; --muted: #4a5a7d; --line: #c9d6f2;
+      --ok: #15803d; --ok-bg: #e8f7ee; --bad: #b91c1c; --bad-bg: #fdecec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #fff; color: var(--text);
+      font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+    header { background: var(--blue-800); color: #fff; text-align: center; padding: 22px 16px; }
+    header h1 { margin: 0; font-size: 24px; }
+    main { max-width: 460px; margin: 28px auto; padding: 0 16px; }
+    .card { border: 1px solid var(--line); border-radius: 14px; padding: 20px; box-shadow: 0 4px 14px rgb(30 64 175 / .06); }
+    h2 { margin: 0 0 14px; font-size: 20px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; font-weight: 500; text-align: right; }
+    .ltr { direction: ltr; unicode-bidi: isolate; }
+    .btn {
+      display: block; width: 100%; margin-top: 18px; padding: 12px; font: inherit; font-size: 16px; font-weight: 500;
+      border: 1px solid var(--blue-700); border-radius: 10px; background: var(--blue-700); color: #fff; cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { background: var(--blue-800); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .msg { margin-top: 14px; }
+    .msg:empty { display: none; }
+    .ok { color: var(--ok); }
+    .error { color: var(--bad); }
+  </style>
+</head>
+<body>
+  <header><h1><img src="/icons/icon-192.png" alt="" width="36" height="36" style="vertical-align:middle;border-radius:9px;margin-inline-end:8px">مواقف ذكية</h1></header>
+  <main>
+    <section class="card">
+      <h2>تمديد الوقوف</h2>
+      <div id="details" hidden>
+        <dl>
+          <dt>اللوحة</dt><dd id="plate" class="ltr"></dd>
+          <dt>الموقف</dt><dd id="slot"></dd>
+          <dt>ينتهي وقتك</dt><dd id="end" class="ltr"></dd>
+          <dt>التمديدات</dt><dd id="ext"></dd>
+        </dl>
+        <button type="button" id="extend" class="btn">مدّد ساعة</button>
+      </div>
+      <div id="msg" class="msg" role="status">جاري التحميل...</div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore, doc, getDoc, updateDoc, Timestamp, serverTimestamp, connectFirestoreEmulator,
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const MAX_EXTENSIONS = 2, HOUR = 3600 * 1000, GRACE_MIN = 10;
+    const $ = id => document.getElementById(id);
+    const msg = (text, cls = "") => { $("msg").className = "msg " + cls; $("msg").textContent = text; };
+    const fmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
+      timeZone: "Asia/Riyadh", weekday: "long", hour: "2-digit", minute: "2-digit", hour12: true,
+    });
+
+    const app = initializeApp(await (await fetch("/__/firebase/init.json")).json());
+    const db = getFirestore(app);
+    if (location.hostname === "localhost" || location.hostname === "127.0.0.1") connectFirestoreEmulator(db, "127.0.0.1", 8080);
+
+    const id = new URLSearchParams(location.search).get("s") || "";
+    let session = null;
+
+    function show() {
+      const end = session.end.toDate();
+      const used = session.extensions || 0;
+      $("plate").textContent = session.plate;
+      $("slot").textContent = session.slot ?? "-";
+      $("end").textContent = fmt.format(end);
+      $("ext").textContent = `${used} من ${MAX_EXTENSIONS}`;
+      $("details").hidden = false;
+      const late = Date.now() > +end + GRACE_MIN * 60000;
+      let reason = "";
+      if (session.status !== "active") reason = "هذا الوقوف منتهي.";
+      else if (used >= MAX_EXTENSIONS) reason = "استخدمت كل التمديدات المسموحة.";
+      else if (late) reason = "انتهى الوقت ومدة السماح، ما يمديك تمدد.";
+      $("extend").disabled = !!reason;
+      if (reason) msg(reason, "error");
+    }
+
+    try {
+      if (!/^[A-Za-z0-9]{10,40}$/.test(id)) throw new Error("bad link");
+      const snap = await getDoc(doc(db, "sessions", id));
+      if (!snap.exists()) throw new Error("not found");
+      session = snap.data();
+      msg("");
+      show();
+    } catch {
+      msg("⚠ الرابط غير صحيح أو منتهي.", "error");
+    }
+
+    $("extend").addEventListener("click", async () => {
+      $("extend").disabled = true;
+      msg("جاري التمديد...");
+      const update = {
+        end: Timestamp.fromMillis(session.end.toMillis() + HOUR),
+        extensions: (session.extensions || 0) + 1,
+        extended_at: serverTimestamp(),
+        reminder_sent: false,
+      };
+      try {
+        await updateDoc(doc(db, "sessions", id), update);
+        session = { ...session, ...update };
+        show();
+        msg("✓ تم التمديد ساعة. ينتهي وقتك " + fmt.format(update.end.toDate()), "ok");
+      } catch {
+        msg("⚠ ما قدرنا نمدد. حدّث الصفحة وحاول مرة ثانية.", "error");
+        $("extend").disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

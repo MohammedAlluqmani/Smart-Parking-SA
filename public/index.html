@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#1e40af">
+  <title>مواقف ذكية - لوحة المشرف</title>
+  <link rel="icon" href="/icons/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    :root {
+      color-scheme: light;
+
+      --blue-900: #172b6b;
+      --blue-800: #1e40af;
+      --blue-700: #1d4ed8;
+      --blue-600: #2563eb;
+      --blue-100: #dbe6fe;
+      --blue-50:  #eff4ff;
+      --white: #ffffff;
+      --text: #0f1f4b;
+      --muted: #4a5a7d;
+      --line: #c9d6f2;
+      --line-strong: #7f97cc;
+      --ok: #166534;
+      --ok-bg: #e7f6ec;
+      --bad: #b91c1c;
+      --bad-bg: #fdecec;
+      --radius: 14px;
+      --shadow: 0 1px 2px rgb(23 43 107 / .06), 0 8px 24px rgb(23 43 107 / .06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--white);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    h1, h2 { text-wrap: balance; }
+    p { text-wrap: pretty; }
+
+    header {
+      background: var(--blue-800);
+      color: var(--white);
+      padding: 28px 16px 0;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 26px; font-weight: 700; }
+    header p { margin: 6px auto 20px; max-width: 560px; color: var(--blue-100); font-size: 15px; }
+
+    .tablist {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      overflow-x: auto;
+    }
+    .tablist [role="tab"] {
+      position: relative;
+      flex: none;
+      padding: 12px 26px;
+      border: 0;
+      border-radius: 12px 12px 0 0;
+      background: transparent;
+      color: var(--blue-100);
+      font: inherit;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .tablist [role="tab"]:not([aria-selected="true"]):hover { color: var(--white); }
+    @media (max-width: 520px) { .tablist [role="tab"] { padding: 12px 14px; font-size: 15px; } }
+    .tablist [aria-selected="true"] {
+      background: var(--white);
+      color: var(--blue-800);
+    }
+
+    .tablist [aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 20px 6px;
+      border-block-end: 3px solid var(--blue-700);
+      border-radius: 3px;
+    }
+    :focus-visible { outline: 3px solid var(--blue-600); outline-offset: 2px; }
+    header :focus-visible { outline-color: var(--white); }
+
+    main { max-width: 980px; margin: 0 auto; padding: 24px 16px 40px; }
+    [role="tabpanel"] > * + * { margin-top: 18px; }
+
+    .card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      color: var(--blue-900);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h2::before {
+      content: "";
+      width: 6px;
+      height: 20px;
+      border-radius: 3px;
+      background: var(--blue-700);
+    }
+
+    .upload {
+      display: grid;
+      place-items: center;
+      gap: 6px;
+      border: 2px dashed var(--line-strong);
+      border-radius: 12px;
+      padding: 36px 12px;
+      text-align: center;
+      cursor: pointer;
+      color: var(--muted);
+      background: var(--blue-50);
+      transition: border-color .15s, background-color .15s;
+    }
+    .upload:hover, .upload:focus-within { border-color: var(--blue-700); background: var(--blue-100); }
+    .upload svg { width: 40px; height: 40px; color: var(--blue-700); }
+    .upload strong { color: var(--blue-800); font-weight: 500; }
+    .upload input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+    #preview, #result-img {
+      display: block;
+      max-width: 100%;
+      margin: 14px auto 0;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      margin-top: 14px;
+      padding: 12px;
+      font-size: 16px;
+      font-weight: 500;
+      border: 1px solid var(--blue-700);
+      border-radius: 10px;
+      background: var(--blue-700);
+      color: var(--white);
+      transition: background-color .15s;
+    }
+    .btn:hover:not(:disabled) { background: var(--blue-800); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn.secondary { background: var(--white); color: var(--blue-700); }
+    .btn.secondary:hover { background: var(--blue-50); }
+    .btn.danger { background: var(--bad); border-color: var(--bad); }
+    .btn.danger:hover { background: #991b1b; }
+    .small {
+      padding: 5px 14px;
+      margin-inline-start: 6px;
+      font-size: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      background: var(--white);
+      color: var(--blue-800);
+    }
+    .small:hover { background: var(--blue-50); }
+    .small.danger { color: var(--bad); border-color: #e7a3a3; }
+    .small.danger:hover { background: var(--bad-bg); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+    }
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      background: var(--blue-50);
+    }
+    .stat b { display: block; font-size: 30px; color: var(--blue-800); line-height: 1.2; }
+    .stat span { color: var(--muted); font-size: 14px; }
+    .stat.occupied b { color: var(--bad); }
+    .stat.empty b { color: var(--ok); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap; }
+    thead th {
+      background: var(--blue-50);
+      color: var(--blue-900);
+      font-weight: 500;
+      font-size: 14px;
+    }
+    thead th:first-child { border-start-start-radius: 8px; }
+    thead th:last-child { border-start-end-radius: 8px; }
+    tbody tr:hover { background: #f7f9ff; }
+    .plate { font-family: ui-monospace, Consolas, monospace; font-size: 16px; direction: ltr; unicode-bidi: isolate; }
+    .ltr { direction: ltr; unicode-bidi: isolate; }
+
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 13px; }
+    .badge.yes { background: var(--ok-bg); color: var(--ok); }
+    .badge.yes::before { content: "✓ "; }
+    .badge.no { background: var(--blue-50); color: var(--muted); }
+    .badge.no::before { content: "– "; }
+
+    .match {
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid #b7e1c3;
+    }
+    .match::before { content: "✓ "; font-weight: 700; }
+    .match.none { background: var(--blue-50); color: var(--muted); border-color: var(--line); }
+    .match.none::before { content: "ℹ "; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .field { display: block; font-size: 14px; color: var(--muted); }
+    .field input, .login input, .admin-form input, #snap-time, #lot {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 15px;
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: var(--white);
+    }
+    .field input:focus-visible, .login input:focus-visible, .admin-form input:focus-visible, #snap-time:focus-visible { outline-offset: 0; border-color: var(--blue-700); }
+    .field input:user-invalid, .login input:user-invalid, .admin-form input:user-invalid { border-color: var(--bad); background: var(--bad-bg); }
+    .form-actions { display: flex; gap: 10px; }
+    .form-actions .btn { flex: 1; }
+
+    dialog {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px;
+      width: min(380px, calc(100% - 32px));
+      box-shadow: 0 20px 50px rgb(23 43 107 / .25);
+      color: var(--text);
+    }
+    dialog h1 { margin: 0 0 8px; font-size: 18px; color: var(--blue-900); }
+    dialog p { margin: 0; color: var(--muted); }
+    dialog .form-actions .btn { margin-top: 18px; }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop { background: rgb(23 43 107 / .45); overflow: hidden; overscroll-behavior: contain; }
+
+    .hidden { display: none !important; }
+    .msg { margin-top: 10px; color: var(--muted); text-align: center; }
+    .msg:empty { display: none; }
+    .error { color: var(--bad); }
+    .ok { color: var(--ok); }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; scroll-behavior: auto !important; }
+    }
+
+    .login { max-width: 420px; margin: 40px auto; }
+    .login .field + .field { margin-top: 12px; }
+    .userbar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin: -8px 0 14px;
+      font-size: 14px;
+      color: var(--blue-100);
+    }
+    .userbar button {
+      padding: 3px 12px;
+      border: 1px solid var(--blue-100);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--white);
+      font-size: 13px;
+    }
+    .userbar button:hover { background: var(--blue-700); }
+
+    .btn.google {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; background: var(--white); color: #1f1f1f; border-color: #747775;
+    }
+    .btn.google:hover:not(:disabled) { background: #f8faff; }
+    .divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; color: var(--muted, #4b5563); font-size: 13px; }
+    .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line, #dbe3f0); }
+    .login form .field { display: block; margin-top: 12px; }
+    .login form input { width: 100%; }
+    .password-row { display: flex; gap: 8px; }
+    .password-row input { flex: 1; }
+    .password-row .btn { flex: none; width: auto; margin-top: 6px; padding-inline: 14px; }
+    .login form > .btn[type=submit] { width: 100%; margin-top: 16px; }
+    .admin-form { display: flex; gap: 8px; flex-wrap: wrap; }
+    .admin-form input { flex: 1 1 220px; width: auto; }
+    .admin-form .btn { width: auto; flex: none; margin-top: 6px; }
+    .admins { list-style: none; padding: 0; margin: 12px 0 0; }
+    .admins li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line, #dbe3f0); }
+    .hint { color: var(--muted, #4b5563); font-size: 14px; margin: 0 0 10px; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    .rules { margin: 0; padding-inline-start: 20px; line-height: 1.9; }
+    .snap-time { margin-top: 14px; }
+    #snap-time, #lot { max-width: 320px; }
+    .lot-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end; }
+    .lot-form .btn { margin-top: 0; }
+    .price-edit { display: flex; gap: 6px; align-items: center; }
+    .price-edit input { width: 84px; min-height: 36px; padding: 4px 8px; }
+    .price-edit .btn { margin-top: 0; min-height: 36px; padding: 4px 12px; }
+    .hint { margin: 6px 0 0; }
+    .badge.warn { background: #fef3c7; color: #92400e; }
+    .badge.warn::before { content: "! "; }
+    .badge.bad { background: var(--bad-bg); color: var(--bad); }
+    .badge.bad::before { content: "✕ "; }
+    .thumb { width: 72px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); cursor: zoom-in; }
+    .thumb-btn { padding: 0; border: 0; background: none; }
+    #photo-dialog { max-width: min(900px, 94vw); }
+    #photo-full { display: block; max-width: 100%; border-radius: 8px; }
+    tr.cancelled td { color: var(--muted); text-decoration: line-through; }
+    tr.cancelled td:last-child, tr.cancelled td:nth-last-child(2) { text-decoration: none; }
+    progress { width: 100%; accent-color: var(--blue-700); }
+  </style>
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="/icons/icon-192.png" alt="" width="40" height="40" style="vertical-align:middle;border-radius:10px;margin-inline-end:10px">مواقف ذكية</h1>
+    <p>ارفع صورة للموقف، والنظام يقرأ اللوحة ويسجل وقوف صاحبها ويرسل له إيميل</p>
+    <div id="tabs" class="tablist" role="tablist" hidden aria-label="أقسام النظام">
+      <button type="button" role="tab" id="tab-btn-upload" aria-selected="true" data-tab="tab-upload">رفع صورة</button>
+      <button type="button" role="tab" id="tab-btn-parking" aria-selected="false" tabindex="-1" data-tab="tab-parking">الوقوف والمخالفات</button>
+      <button type="button" role="tab" id="tab-btn-people" aria-selected="false" tabindex="-1" data-tab="tab-people">قاعدة البيانات</button>
+    </div>
+  </header>
+
+  <main>
+
+    <div id="tab-upload" role="tabpanel" aria-labelledby="tab-btn-upload" hidden>
+      <section class="card">
+        <label class="upload">
+          <input type="file" id="file" accept="image/*">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <strong id="upload-text">اضغط هنا لاختيار صورة</strong>
+          <span>صورة واضحة للسيارة واللوحة</span>
+        </label>
+        <img id="preview" class="hidden" alt="الصورة المختارة">
+        <label class="field snap-time" for="lot">الكاميرا (الموقف)</label>
+        <select id="lot" class="ltr-none"><option value="">بدون تحديد</option></select>
+        <label class="field snap-time" for="snap-time">وقت اللقطة</label>
+        <input id="snap-time" type="datetime-local" class="ltr" aria-describedby="snap-time-hint">
+        <p id="snap-time-hint" class="hint">اتركه فاضي للوقت الحالي. غيّره عشان تجرب الإنذار والتمديد والمخالفة بدون انتظار.</p>
+        <button type="button" class="btn" id="analyze" disabled>حلّل الصورة</button>
+        <progress id="progress" hidden></progress>
+        <div id="msg" class="msg" role="status"></div>
+      </section>
+
+      <section id="results" class="hidden">
+        <div class="card">
+          <h2>اللوحات المقروءة</h2>
+          <div id="matches"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>السيارة</th><th>اللوحة</th><th>الموقف</th><th>الوقوف</th><th>صاحب اللوحة</th><th>الإجراء</th></tr></thead>
+              <tbody id="plates"></tbody>
+            </table>
+          </div>
+          <div id="no-plates" class="msg hidden">ما انقرأت أي لوحة في هذه الصورة</div>
+        </div>
+
+        <div class="card" style="margin-top:18px">
+          <h2>حالة المواقف</h2>
+          <div class="stats">
+            <div class="stat"><b id="total">0</b><span>إجمالي المواقف</span></div>
+            <div class="stat occupied"><b id="occupied">0</b><span>مشغول</span></div>
+            <div class="stat empty"><b id="empty">0</b><span>فاضي</span></div>
+            <div class="stat"><b id="cars">0</b><span>سيارات مكتشفة</span></div>
+          </div>
+          <img id="result-img" alt="الصورة بعد التحليل">
+        </div>
+      </section>
+    </div>
+
+    <div id="tab-parking" role="tabpanel" aria-labelledby="tab-btn-parking" hidden>
+      <section class="card">
+        <h2>المعيار</h2>
+        <ul class="rules">
+          <li>الكاميرا تقرأ اللوحة، ويبدأ الوقت فورًا. أول <b>15 دقيقة مجانية</b>، وبعدها <b>سعر الساعة حسب الموقف</b> (الافتراضي 30 ريال، وكل ساعة تبدأ تنحسب كاملة). أقصى مدة <b>3 ساعات</b>.</li>
+          <li>الوقوف الغلط (على الخط أو على موقفين): <b>إنذار</b>، وإذا ما تعدّل خلال 10 دقائق تنسجل <b>مخالفة</b>. بعد 3 إنذارات في الشهر، المخالفة على طول.</li>
+          <li>قبل نهاية الوقت بـ 15 دقيقة يوصله <b>إيميل تمديد</b> (ساعة، مرتين بالكثير). بعد النهاية 10 دقائق سماح، وبعدها <b>مخالفة</b>.</li>
+          <li>إذا صار الموقف فاضي، ينتهي الوقوف وتوصله <b>الفاتورة</b>، وتنخصم من محفظته في التطبيق إذا رصيده يكفي.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>الوقوف الحالي</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>اللوحة</th><th>الشخص</th><th>الموقف</th><th>البداية</th><th>النهاية</th><th>التمديد</th><th>الحالة</th><th><span class="visually-hidden">إجراءات</span></th></tr></thead>
+            <tbody id="active-sessions"></tbody>
+          </table>
+        </div>
+        <div id="no-active" class="msg hidden">ما فيه سيارات واقفة للحين</div>
+      </section>
+
+      <section class="card">
+        <h2>المخالفات</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الوقت</th><th>اللوحة</th><th>الشخص</th><th>السبب</th><th>الموقف</th><th>الصورة</th><th>الحالة</th><th><span class="visually-hidden">إجراءات</span></th></tr></thead>
+            <tbody id="violations"></tbody>
+          </table>
+        </div>
+        <div id="no-violations" class="msg hidden">ما فيه مخالفات</div>
+      </section>
+
+      <section class="card">
+        <h2>الإنذارات</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الوقت</th><th>اللوحة</th><th>الشخص</th><th>السبب</th><th>الموقف</th></tr></thead>
+            <tbody id="warnings"></tbody>
+          </table>
+        </div>
+        <div id="no-warnings" class="msg hidden">ما فيه إنذارات</div>
+      </section>
+
+      <section class="card">
+        <h2>سجل الوقوف</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>اللوحة</th><th>الشخص</th><th>الموقف</th><th>البداية</th><th>الخروج</th><th>المدة</th><th>المبلغ</th><th>الدفع</th></tr></thead>
+            <tbody id="history"></tbody>
+          </table>
+        </div>
+        <div id="no-history" class="msg hidden">ما فيه وقوف منتهي للحين</div>
+      </section>
+    </div>
+
+    <div id="tab-people" role="tabpanel" aria-labelledby="tab-btn-people" hidden>
+      <section class="card">
+        <h2 id="form-title">إضافة شخص</h2>
+        <form id="person-form">
+          <div class="form-grid">
+            <label class="field">الاسم
+              <input name="name" required autocomplete="name">
+            </label>
+            <label class="field">رقم اللوحة، مثال: ⁦7821 EKR⁩
+              <input name="plate" class="ltr" required autocomplete="off">
+            </label>
+            <label class="field">رقم الجوال
+              <input name="phone" class="ltr" type="tel" autocomplete="tel">
+            </label>
+            <label class="field">الإيميل
+              <input name="email" class="ltr" type="email" autocomplete="email">
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn" id="save">حفظ</button>
+            <button type="button" id="cancel-edit" class="btn secondary hidden">إلغاء التعديل</button>
+          </div>
+          <div id="form-msg" class="msg" role="status"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>الأشخاص المسجلين</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الاسم</th><th>اللوحة</th><th>الجوال</th><th>الإيميل</th><th><span class="hidden">إجراءات</span></th></tr></thead>
+            <tbody id="people"></tbody>
+          </table>
+        </div>
+        <div id="no-people" class="msg hidden">ما فيه أحد مسجل للحين</div>
+      </section>
+
+      <section class="card">
+        <h2>المواقف على الخريطة</h2>
+        <p class="hint">كل موقف له كاميرا، ويطلع للسائقين في الخريطة مع عدد الأماكن الفاضية. الإحداثيات تنسخها من خرائط Google (اضغط مطوّل على المكان).</p>
+        <form id="lot-form" class="lot-form">
+          <label class="field">اسم الموقف
+            <input name="name" required maxlength="60" placeholder="مثال: موقف كلية الهندسة">
+          </label>
+          <label class="field">الإحداثيات
+            <input name="coords" required class="ltr" inputmode="decimal" spellcheck="false" placeholder="21.4936, 39.2464"
+                   pattern="\s*-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?\s*">
+          </label>
+          <label class="field">عدد الأماكن
+            <input name="total" type="number" min="1" max="2000" required inputmode="numeric">
+          </label>
+          <label class="field">سعر الساعة (ريال)
+            <input name="price" type="number" min="0" max="1000" step="0.5" value="30" required inputmode="decimal">
+          </label>
+          <button type="submit" class="btn">إضافة موقف</button>
+        </form>
+        <div id="lot-msg" class="msg" role="status"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الموقف</th><th>سعر الساعة</th><th>الأماكن</th><th>الفاضي</th><th>آخر تحديث</th><th><span class="visually-hidden">إجراءات</span></th></tr></thead>
+            <tbody id="lots"></tbody>
+          </table>
+        </div>
+        <div id="no-lots" class="msg hidden">ما فيه مواقف للحين</div>
+      </section>
+
+      <section class="card">
+        <h2>المشرفين</h2>
+        <p class="hint">أي إيميل هنا يقدر يدخل النظام بحساب Google.</p>
+        <form id="admin-form" class="admin-form">
+          <label for="admin-email" class="visually-hidden">إيميل المشرف</label>
+          <input id="admin-email" name="email" type="email" class="ltr" required autocomplete="off" spellcheck="false" placeholder="name@gmail.com">
+          <button type="submit" class="btn">إضافة مشرف</button>
+        </form>
+        <div id="admin-msg" class="msg" role="status"></div>
+        <ul id="admins" class="admins"></ul>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="photo-dialog" closedby="any" aria-label="صورة المخالفة">
+    <img id="photo-full" alt="صورة المخالفة">
+    <form method="dialog"><button class="btn secondary" autofocus>إغلاق</button></form>
+  </dialog>
+
+  <dialog id="confirm-delete" aria-labelledby="confirm-title" closedby="any">
+    <h1 id="confirm-title">حذف الشخص؟</h1>
+    <p id="confirm-text"></p>
+    <form method="dialog" class="form-actions">
+      <button value="cancel" class="btn secondary" autofocus>إلغاء</button>
+      <button value="delete" class="btn danger">حذف</button>
+    </form>
+  </dialog>
+
+</body>
+</html>

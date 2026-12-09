@@ -1,0 +1,224 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth == null || isListedAdmin();
+    }
+
+    function isListedAdmin() {
+      return request.auth != null
+        && (request.auth.uid == "byUVj2hV3vVInipB7kehmHB4VNb2"
+            || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+            || (request.auth.token.email_verified == true
+                && (request.auth.token.email == "admin@your-domain.com"
+                    || exists(/databases/$(database)/documents/admin_emails/$(request.auth.token.email)))));
+    }
+
+    function validPerson() {
+      let d = request.resource.data;
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.plate is string && d.plate.size() > 0 && d.plate.size() <= 20
+        && d.plate_key is string && d.plate_key.size() > 0 && d.plate_key.size() <= 20
+        && d.phone is string && d.phone.size() <= 30
+        && d.email is string && d.email.size() <= 120
+        && d.keys().hasOnly(["name", "plate", "plate_key", "phone", "email", "created_at", "updated_at"]);
+    }
+
+    function optString(v, max) {
+      return v == null || (v is string && v.size() <= max);
+    }
+
+    function validLog() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["plate", "plate_key", "time", "registered", "person_id", "name", "email", "email_sent"])
+        && d.plate is string && d.plate.size() <= 20
+        && d.plate_key is string && d.plate_key.size() >= 3 && d.plate_key.size() <= 20
+        && d.time == request.time
+        && d.registered is bool && d.email_sent is bool
+        && optString(d.person_id, 40) && optString(d.name, 100) && optString(d.email, 120);
+    }
+
+    match /people/{personId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin() && validPerson();
+    }
+
+    match /parking_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validLog();
+      allow update, delete: if false;
+    }
+
+    function validSession(d) {
+      return d.keys().hasOnly(["plate", "plate_key", "person_id", "owner_uid", "lot_id", "registered", "slot",
+          "start", "end", "last_seen", "extensions", "status", "wrong_since", "wrong_reason", "wrong_violation",
+          "reminder_sent", "overtime", "simulated", "closed_at", "extended_at", "minutes", "amount", "paid", "paid_at", "price"])
+        && d.plate is string && d.plate.size() <= 20
+        && d.plate_key is string && d.plate_key.size() >= 3 && d.plate_key.size() <= 20
+        && optString(d.person_id, 40) && optString(d.owner_uid, 128) && optString(d.lot_id, 40)
+        && (!("amount" in d) || (d.amount is number && d.amount >= 0 && d.amount <= 100000))
+        && (!("price" in d) || (d.price is number && d.price >= 0 && d.price <= 1000))
+        && d.start is timestamp && d.end is timestamp
+        && d.extensions is int && d.extensions >= 0 && d.extensions <= 2
+        && d.status in ["active", "closed"]
+        && (d.slot == null || d.slot is int);
+    }
+
+    function publicExtension() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return before.status == "active"
+        && after.diff(before).affectedKeys().hasOnly(["end", "extensions", "extended_at", "reminder_sent"])
+        && after.extensions == before.extensions + 1
+        && after.extensions <= 2
+        && after.end == before.end + duration.value(1, "h")
+        && after.extended_at == request.time
+        && after.reminder_sent == false
+        && request.time < before.end + duration.value(10, "m");
+    }
+
+    function ownerPays(id) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let wallet = /databases/$(database)/documents/users/$(request.auth.uid);
+      return request.auth != null
+        && before.owner_uid == request.auth.uid
+        && before.status == "closed" && before.paid == false
+        && after.diff(before).affectedKeys().hasOnly(["paid", "paid_at"])
+        && after.paid == true && after.paid_at == request.time
+        && getAfter(wallet).data.balance == get(wallet).data.balance - before.amount;
+    }
+
+    match /sessions/{id} {
+      allow get: if true;
+      allow list: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow create: if isAdmin() && validSession(request.resource.data);
+      allow update: if (isAdmin() && validSession(request.resource.data)) || publicExtension() || ownerPays(id);
+      allow delete: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["name", "email", "phone", "balance", "created_at"])
+        && request.resource.data.balance == 0
+        && optString(request.resource.data.email, 120)
+        && optString(request.resource.data.name, 100) && optString(request.resource.data.phone, 30);
+      allow update: if (request.auth != null && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "phone", "email", "balance"])
+          && optString(request.resource.data.email, 120)
+          && optString(request.resource.data.name, 100) && optString(request.resource.data.phone, 30)
+          && request.resource.data.balance is number && request.resource.data.balance >= 0
+          && request.resource.data.balance <= resource.data.balance + 500)
+        || (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["balance"])
+          && request.resource.data.balance is number
+          && request.resource.data.balance >= 0 && request.resource.data.balance < resource.data.balance);
+      allow delete: if false;
+
+      match /wallet/{tx} {
+        allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+        allow create: if request.resource.data.keys().hasOnly(["type", "amount", "session_id", "plate", "time", "by"])
+          && request.resource.data.amount is number
+          && optString(request.resource.data.session_id, 40) && optString(request.resource.data.plate, 20)
+          && (
+            (request.auth != null && request.auth.uid == uid && request.resource.data.time == request.time
+              && ((request.resource.data.type == "topup" && request.resource.data.amount > 0 && request.resource.data.amount <= 500)
+                || (request.resource.data.type == "payment" && request.resource.data.amount < 0)))
+            || (isAdmin() && request.resource.data.type == "payment" && request.resource.data.amount < 0
+              && request.resource.data.time is timestamp));
+        allow update, delete: if false;
+      }
+    }
+
+    match /vehicles/{plate} {
+      allow get, list: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(["owner_uid", "plate", "plate_key", "type", "nickname", "created_at"])
+        && request.resource.data.owner_uid == request.auth.uid
+        && request.resource.data.plate_key == plate
+        && plate.matches('^[A-Z0-9]{3,10}$')
+        && request.resource.data.plate is string && request.resource.data.plate.size() <= 20
+        && request.resource.data.type in ["private", "temporary", "transport", "taxi", "diplomatic", "motorcycle"]
+        && optString(request.resource.data.nickname, 40)
+        && request.resource.data.created_at == request.time;
+      allow update: if request.auth != null && resource.data.owner_uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["type", "nickname"])
+        && request.resource.data.type in ["private", "temporary", "transport", "taxi", "diplomatic", "motorcycle"]
+        && optString(request.resource.data.nickname, 40);
+      allow delete: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+    }
+
+    match /notifications/{id} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["owner_uid", "type", "title", "body", "session_id", "time", "read"])
+        && request.resource.data.read == false
+        && request.resource.data.title is string && request.resource.data.title.size() <= 100
+        && request.resource.data.body is string && request.resource.data.body.size() <= 400;
+      allow update: if request.auth != null && resource.data.owner_uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"])
+        && request.resource.data.read == true;
+      allow delete: if false;
+    }
+
+    match /lots/{id} {
+      allow read: if true;
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["name", "lat", "lng", "total", "free", "price", "updated_at"])
+        && (!("price" in request.resource.data)
+            || (request.resource.data.price is number && request.resource.data.price >= 0 && request.resource.data.price <= 1000))
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.lat is number && request.resource.data.lng is number
+        && request.resource.data.total is int && request.resource.data.free is int
+        && request.resource.data.free >= 0;
+    }
+
+    match /violations/{id} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["session_id", "plate", "plate_key", "person_id", "owner_uid",
+             "lot_id", "reason", "slot", "time", "status", "photo"])
+        && request.resource.data.reason in ["two_slots", "on_line", "repeat", "overtime"]
+        && request.resource.data.status == "active"
+        && request.resource.data.time is timestamp
+        && optString(request.resource.data.photo, 400000)
+        && optString(request.resource.data.person_id, 40);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "cancelled_by", "cancelled_at"])
+        && request.resource.data.status == "cancelled";
+      allow delete: if false;
+    }
+
+    match /warnings/{id} {
+      allow read: if isAdmin() || (request.auth != null && resource.data.owner_uid == request.auth.uid);
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["session_id", "plate", "plate_key", "person_id", "owner_uid",
+             "reason", "slot", "time"])
+        && request.resource.data.reason in ["two_slots", "on_line"]
+        && request.resource.data.time is timestamp;
+      allow update, delete: if false;
+    }
+
+    match /admin_emails/{email} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(["email", "added_by", "added_at"])
+        && request.resource.data.email == email
+        && email.size() <= 120
+        && email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$');
+    }
+
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
